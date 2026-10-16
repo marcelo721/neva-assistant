@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@theme {
+  --color-hot: #ff007f;
+  --color-magenta: #d800a6;
+  --color-electric: #6a0dad;
+  --color-ice: #00ffff;
+  --color-night: #0b132b;
+  --color-void: #0b0618;
+  --color-neon: #a78bfa;
+  --color-joi: #f472b6;
+  --font-display: "Rajdhani", sans-serif;
+  --font-sans: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --animate-materialize: materialize 1.8s ease-out 0.6s both;
+  --animate-rise: rise 1s ease-out both;
+  --animate-flicker: flicker 6s infinite;
+  --animate-drift: drift 6s ease-in-out infinite;
+  --animate-orbit: orbit 16s linear infinite;
+  --animate-orbit-rev: orbit-rev 24s linear infinite;
+  --animate-ripple: ripple 3.6s ease-out infinite;
+  --animate-breathe: breathe 4s ease-in-out infinite;
+
+  @keyframes materialize {
+    0% {
+      opacity: 0;
+      filter: blur(14px) brightness(2.2);
+      transform: scale(0.85);
+    }
+    60% {
+      opacity: 0.85;
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0) brightness(1);
+      transform: scale(1);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    92% {
+      opacity: 1;
+    }
+    93% {
+      opacity: 0.7;
+    }
+    95% {
+      opacity: 0.95;
+    }
+    97% {
+      opacity: 0.75;
+    }
+  }
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.2;
+    }
+    50% {
+      transform: translateY(-14px);
+      opacity: 0.9;
+    }
+  }
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes orbit-rev {
+    to {
+      transform: rotate(-360deg);
+    }
+  }
+  @keyframes ripple {
+    0% {
+      transform: scale(0.55);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(1.7);
+      opacity: 0;
+    }
+  }
+  @keyframes breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.07);
+    }
+  }
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-void);
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+}
+
+#root {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-snap-type: y proximity;
+}
+
+/* O holograma se move conforme --p (0 → 1) */
+.holo-cell {
+  transform: translateX(calc((1 - var(--p, 0)) * 25cqw))
+    scale(calc(1.35 - 0.35 * var(--p, 0)));
+  will-change: transform;
+}
+
+/* Telas estreitas: o holograma sobe e encolhe, em vez de ir para o lado */
+@media (max-width: 1023px) {
+  .holo-cell {
+    transform: translateY(calc(var(--p, 0) * -30vh))
+      scale(calc(1.15 - 0.6 * var(--p, 0)));
+  }
+}
