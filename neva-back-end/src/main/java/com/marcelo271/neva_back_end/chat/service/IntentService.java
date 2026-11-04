@@ -20,7 +20,8 @@ public class IntentService {
 
     public Intent classify(String message){
         List<GroqMessage> messages = new ArrayList<>();
-        messages.add(new GroqMessage("system",
+        messages.add(new GroqMessage(
+                "system",
                 """
                Classifique a mensagem do usuário em apenas uma das categorias:
 
@@ -36,11 +37,25 @@ public class IntentService {
                - alterar canal
                - alterar temperatura
                - controlar TV, ar condicionado, luz, ventilador, soundbar etc.
+               
+               SPOTIFY: - tocar uma música, álbum, artista ou playlist 
+                        - tocar uma playlist do usuário 
+                        - pausar ou retomar a reprodução 
+                        - avançar ou voltar uma música 
+                        - controlar a reprodução musical pelo Spotify 
+                        - comandos como "toque", "coloque", "reproduza", "pause" ou "passe para a próxima", quando se referirem à reprodução do Spotify
 
+                Regras: - Classifique pela intenção principal do usuário. 
+                - Pedidos para tocar músicas ou playlists no Spotify devem ser SPOTIFY, não COMMAND. 
+                - Perguntas como "quem é Bruno Mars?" devem ser CHAT. 
+                - Pedidos como "ligue a televisão" devem ser COMMAND. 
+                - Não execute o comando nem explique sua decisão.
+                
+                
                Responda SOMENTE:
                CHAT
-               ou
                COMMAND
+               SPOTIFY
                """
                 ));
 

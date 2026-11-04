@@ -1,8 +1,8 @@
-package com.marcelo271.neva_back_end.speech.azure;
+package com.marcelo271.neva_back_end.integrations.azure.service;
 
 import com.marcelo271.neva_back_end.mqtt.TtsMqttService;
-import com.marcelo271.neva_back_end.speech.config.AzureSpeechConfig;
-import com.marcelo271.neva_back_end.speech.interfaces.TextToSpeechService;
+import com.marcelo271.neva_back_end.integrations.azure.config.AzureSpeechConfig;
+import com.marcelo271.neva_back_end.integrations.azure.interfaces.TextToSpeechService;
 import com.microsoft.cognitiveservices.speech.*;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AzureTextToSpeechService implements TextToSpeechService {
 
-    private static final String LANGUAGE = "en-US";
+    private static final String LANGUAGE = "PT-br";
     private static final String VOICE = "en-US-Harper:MAI-Voice-2";
 
     private  SpeechConfig speechConfig;
