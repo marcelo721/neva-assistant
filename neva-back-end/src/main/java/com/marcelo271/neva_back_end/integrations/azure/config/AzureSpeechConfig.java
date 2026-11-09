@@ -1,8 +1,7 @@
-package com.marcelo271.neva_back_end.speech.config;
+package com.marcelo271.neva_back_end.integrations.azure.config;
 
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration

@@ -1,9 +1,8 @@
-package com.marcelo271.neva_back_end.speech.azure;
-import com.marcelo271.neva_back_end.speech.config.AzureSpeechConfig;
-import com.marcelo271.neva_back_end.speech.interfaces.SpeechToTextService;
+package com.marcelo271.neva_back_end.integrations.azure.service;
+import com.marcelo271.neva_back_end.integrations.azure.config.AzureSpeechConfig;
+import com.marcelo271.neva_back_end.integrations.azure.interfaces.SpeechToTextService;
 import com.microsoft.cognitiveservices.speech.*;
 import com.microsoft.cognitiveservices.speech.audio.AudioConfig;
-import com.microsoft.cognitiveservices.speech.audio.PushAudioInputStream;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;

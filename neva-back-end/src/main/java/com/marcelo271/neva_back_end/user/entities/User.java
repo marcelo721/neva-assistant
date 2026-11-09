@@ -1,15 +1,21 @@
 package com.marcelo271.neva_back_end.user.entities;
-
-import java.util.UUID;
-
+import jakarta.persistence.*;
+@Entity
+@Table(name = "users")
 public class User {
 
-    private UUID id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.AUTO)
+    private Long id;
+
+    @Column(nullable = false, unique = true)
     private String username;
+
+    @Column(nullable = false)
     private String password;
 
 
-    public User(UUID id, String username, String password) {
+    public User(Long id, String username, String password) {
         this.id = id;
         this.username = username;
         this.password = password;
@@ -18,11 +24,11 @@ public class User {
     public User() {
     }
 
-    public UUID getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(UUID id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
