@@ -1,9 +1,7 @@
 export const DEFAULT_CONFIG = {
-    schemaVersion: 1,
-    id: 'joi-01',
-    language: 'pt-BR',
-    personality: 'calm',
-}
+    language: "pt-BR",
+    personality: "JOI",
+};
 
 export const STEPS = [
     {
@@ -21,9 +19,13 @@ export const STEPS = [
         title: 'Personalidade',
         subtitle: 'Como ela deve se comportar?',
         options: [
-            { value: 'calm', label: 'Calma', hint: 'Voz suave, respostas curtas' },
-            { value: 'playful', label: 'Divertida', hint: 'Bem-humorada e informal' },
-            { value: 'formal', label: 'Formal', hint: 'Objetiva e profissional' },
+            { value: 'JOI', label: 'JOI', hint: 'Voz suave, respostas curtas' },
+            { value: 'JARVIS', label: 'JARVIS', hint: 'Bem-humorada e informal' },
+            { value: 'CASUAL', label: 'CASUAL', hint: 'Objetiva e profissional' },
+            { value: 'PROFESSIONAL', label: 'PROFESSIONAL', hint: 'Formal e objetiva' },
+            { value: 'SARCASTIC', label: 'Sarcástica', hint: 'Criticamente humorosa' },
+            { value: 'GEEK', label: 'Geek', hint: 'Técnica e entusiasta' },
+            { value: 'MINIMALIST', label: 'Minimalista', hint: 'Concisa e direta' },
         ],
     },
 ]

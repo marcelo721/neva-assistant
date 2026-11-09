@@ -1,18 +1,29 @@
-const BASE = '/api/joi'
+const BASE_URL = "/api/v1/JOI";
 
-async function request(path, options = {}) {
-    const res = await fetch(`${BASE}${path}`, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options,
-    })
-    if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body.message || `conecta no backend ai`)
-    }
-    return res.json()
+// valor do wizard -> texto que o backend espera
+const LANGUAGE_MAP = {
+    "pt-BR": "portugues",
+    "en-US": "ingles",
+    "es-ES": "espanhol",
+};
+
+export function buildCreatePayload(config) {
+    return {
+        name: "Joi",
+        language: LANGUAGE_MAP[config.language] ?? config.language,
+        personality: config.personality,
+    };
 }
 
-export const getOptions = () => request('/options')
-export const createJoi = (config) =>
-    request('', { method: 'POST', body: JSON.stringify(config) })
-export const getStatus = (id) => request(`/${id}/status`)
+export async function createJoi(config) {
+    const res = await fetch(BASE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildCreatePayload(config)),
+    });
+
+    if (!res.ok) {
+        throw new Error(`Erro ao criar JOI (${res.status})`);
+    }
+    return res.json();
+}

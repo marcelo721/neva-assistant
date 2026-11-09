@@ -1,6 +1,6 @@
 import { useState } from "react";
 import NeonButton from "../ui/NeonButton";
-import { createJoi } from "../../api/joiApi";
+import { createJoi, buildCreatePayload } from "../../api/joiApi";
 
 export default function StepReview({ config }) {
   const [state, setState] = useState({ status: "idle", error: null });
@@ -24,7 +24,7 @@ export default function StepReview({ config }) {
         Esta é a configuração que será enviada ao backend.
       </p>
       <pre className="font-mono text-sm text-neon bg-black/40 border border-slate-700 p-4 overflow-x-auto">
-        {JSON.stringify(config, null, 2)}
+        {JSON.stringify(buildCreatePayload(config), null, 2)}
       </pre>
       <div className="mt-5">
         <NeonButton onClick={start} disabled={state.status === "sending"}>
