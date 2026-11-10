@@ -4,4 +4,6 @@ public interface TextToSpeechService {
     byte[] synthesize(String text);
 
     void synthesizeAndStream(Long deviceId, String text);
+    void speakStream(Long deviceId, Iterable<String> sentences);
+
 }

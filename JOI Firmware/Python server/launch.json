@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "JOI - Python STT Server",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/server.py",
+            "console": "integratedTerminal",
+            "args": [
+                "--host", "0.0.0.0",
+                "--port", "7000",
+                "--model", "hey_jarvis",
+                "--threshold", "0.55",
+                "--mqtt-host", "127.0.0.1",
+                "--mqtt-port", "1883",
+                "--stt-model", "base",
+                "--stt-device", "cpu",
+                "--stt-compute", "int8",
+                "--stt-threads", "4",
+                "--stt-beam", "1",
+                "--end-silence", "0.5",
+                "--no-speech-timeout", "4",
+                "--max-utterance", "15"
+            ]
+        }
+    ]
+}

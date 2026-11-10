@@ -1,500 +1,132 @@
-# JOI — Intelligent Voice Assistant Backend 🤖
+# JOI Wake Word — ESP32 Arduino + Python + MQTT
 
-<p align="center">
-  <strong>Backend responsável pela inteligência, comunicação e processamento da JOI.</strong>
-</p>
+Projeto mínimo, separado do firmware principal, para transmitir áudio do INMP441 pela rede local e detectar uma palavra de ativação no computador.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Java-21-orange?style=for-the-badge&logo=openjdk" alt="Java">
-  <img src="https://img.shields.io/badge/Spring%20Boot-4.x-brightgreen?style=for-the-badge&logo=springboot" alt="Spring Boot">
-  <img src="https://img.shields.io/badge/MQTT-Communication-purple?style=for-the-badge" alt="MQTT">
-  <img src="https://img.shields.io/badge/AI-Groq-blue?style=for-the-badge" alt="AI">
-  <img src="https://img.shields.io/badge/Spotify-Integration-1DB954?style=for-the-badge&logo=spotify" alt="Spotify">
-</p>
+## Arquitetura
 
----
+`INMP441 -> ESP32 (Arduino) -> UDP/Wi-Fi -> Python/openWakeWord -> MQTT -> Spring Boot`
 
-## 🧠 About
+- ESP32: captura PCM mono a 16 kHz e envia pacotes UDP de 20 ms.
+- Python: agrupa os pacotes em janelas de 80 ms e executa openWakeWord.
+- MQTT: ao detectar, publica JSON em `joi/1/wake/detected`.
 
-**JOI** is an intelligent voice assistant designed to provide a natural and interactive interface between the user and a physical embedded device.
+## Atenção sobre a palavra "Joi"
 
-This repository contains the **backend/server responsible for JOI's intelligence**, handling communication between the embedded device, artificial intelligence services and external APIs.
+O pacote openWakeWord não fornece um modelo pronto que reconheça especificamente "Joi". O valor padrão `hey_jarvis` serve somente para validar o transporte de áudio e o pipeline de inferência. **Ele não detectará a palavra "Joi".**
 
-The backend acts as the central layer of the system:
+Para reconhecimento real de "Joi", será necessário treinar/obter um modelo personalizado compatível com openWakeWord e salvá-lo como ONNX. Depois execute o servidor apontando para esse arquivo com `--model caminho/para/joi.onnx`.
 
-```text
-                 ┌──────────────────────┐
-                 │       JOI Device     │
-                 │   ESP32 + Microphone │
-                 │   Display + Speaker  │
-                 └──────────┬───────────┘
-                            │
-                           MQTT
-                            │
-                            ▼
-                 ┌──────────────────────┐
-                 │     JOI Backend      │
-                 │      Java/Spring     │
-                 └──────────┬───────────┘
-                            │
-             ┌──────────────┼──────────────┐
-             │              │              │
-             ▼              ▼              ▼
-          ┌──────┐       ┌───────┐     ┌─────────┐
-          │ Groq │       │ Azure │     │ Spotify │
-          │  AI  │       │ TTS   │     │   API   │
-          └──────┘       └───────┘     └─────────┘
+Não basta renomear `hey_jarvis.onnx` para `joi.onnx`: isso não altera o que a rede aprendeu.
+
+## 1. Configurar ESP32
+
+Abra `esp32/src/main.cpp` e altere:
+
+- `WIFI_SSID`
+- `WIFI_PASSWORD`
+- `SERVER_IP`: IPv4 do computador que executará Python
+- `SERVER_UDP_PORT`: mantenha `7000`, igual ao servidor
+
+O INMP441 está configurado assim:
+
+| INMP441 | ESP32 |
+|---|---:|
+| SCK / BCLK | GPIO 27 |
+| WS / LRCLK | GPIO 15 |
+| SD / DOUT | GPIO 21 |
+| L/R | GND (canal esquerdo) |
+| GND | GND |
+| VDD | 3V3 |
+
+No PlatformIO, abra a pasta `esp32`, compile e grave:
+
+```bash
+pio run -t upload
+pio device monitor
 ```
 
-The goal is to create a modular backend capable of processing voice interactions, understanding user commands, generating responses and controlling services through the JOI device.
+O projeto usa `framework = arduino` e a API I2S legada disponibilizada pelo Arduino-ESP32 2.x, via PlatformIO `espressif32@6.10.0`.
 
----
+## 2. Preparar Python no Windows
 
-## ✨ Features
+Use Python 3.10 ou 3.11 em um ambiente virtual:
 
-* 🎙️ Speech-to-Text processing
-* 🧠 AI-powered conversations
-* 🔊 Text-to-Speech generation
-* 📡 MQTT communication with the embedded device
-* 🎵 Spotify integration
-* 🎶 Playlist, song and artist resolution
-* 💬 Conversation management
-* 🔄 Streaming audio responses
-* 🌐 REST API
-* 🔐 Spotify OAuth authentication
-* 🧩 Modular service architecture
-
----
-
-## 🏗️ Architecture
-
-The backend follows a modular architecture based on **Spring Boot**, separating communication, business logic and integrations with external services.
-
-### Main flow
-
-```text
-User
- │
- ▼
-🎙️ Microphone
- │
- ▼
-ESP32
- │
- │ MQTT
- ▼
-JOI Backend
- │
- ├── Speech-to-Text
- │
- ├── AI Processing
- │       │
- │       ▼
- │      Groq
- │
- ├── Command Processing
- │       │
- │       ├── Spotify
- │       └── Other Services
- │
- └── Text-to-Speech
-         │
-         ▼
-       Azure
-         │
-         │ MQTT
-         ▼
-       ESP32
-         │
-         ▼
-      🔊 Speaker
+```powershell
+cd python_server
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
----
+O computador e a ESP32 precisam estar na mesma rede. Libere a porta UDP 7000 no Firewall do Windows para redes privadas.
 
-## 🛠️ Technologies
+## 3. MQTT
 
-| Technology          | Purpose                           |
-| ------------------- | --------------------------------- |
-| **Java**            | Main programming language         |
-| **Spring Boot**     | Backend framework                 |
-| **Spring WebFlux**  | Reactive HTTP communication       |
-| **MQTT**            | Communication with the JOI device |
-| **Paho MQTT**       | MQTT client                       |
-| **Groq**            | Artificial intelligence           |
-| **Azure Speech**    | Speech synthesis                  |
-| **Spotify Web API** | Music and playlist integration    |
-| **PostgreSQL**      | Data persistence                  |
-| **Docker**          | Application infrastructure        |
-| **Maven**           | Dependency management             |
+É necessário ter um broker MQTT acessível. Se o broker estiver no mesmo computador:
 
----
-
-## 📡 MQTT Communication
-
-The JOI device communicates with the backend through **MQTT**.
-
-The communication is divided into different topics according to the type of data being transmitted.
-
-### Chat
-
-```text
-neva/+/chat/message
+```powershell
+python server.py --mqtt-host 127.0.0.1
 ```
 
-Messages sent by the device are received by the backend and processed by the AI pipeline.
+Se o broker estiver em outra máquina, informe o IP dela:
 
-### Text-to-Speech
-
-Audio generated by the backend is streamed through MQTT.
-
-```text
-joi/{deviceId}/audio/tts/start
-joi/{deviceId}/audio/tts/data
-joi/{deviceId}/audio/tts/end
+```powershell
+python server.py --mqtt-host 192.168.1.50
 ```
 
-The audio is divided into chunks, allowing the device to start reproducing the response while the remaining audio is still being generated.
+O servidor UDP escuta em `0.0.0.0:7000`.
 
-```text
-Azure TTS
-    │
-    ▼
-Audio Stream
-    │
-    ├── Chunk 1 ──┐
-    ├── Chunk 2   │
-    ├── Chunk 3   ├── MQTT ──► ESP32
-    ├── Chunk 4   │
-    └── Chunk N ──┘
+## 4. Testar o transporte antes do modelo JOI
+
+Execute:
+
+```powershell
+python server.py --model hey_jarvis --threshold 0.55 --mqtt-host 127.0.0.1
 ```
 
-This reduces the perceived latency between the user's request and JOI's response.
+Esse teste verifica se:
+1. o Python recebe pacotes UDP da ESP32;
+2. o áudio chega ao mecanismo openWakeWord;
+3. o servidor consegue publicar um evento MQTT quando o modelo de teste é acionado.
 
----
+Para ouvir/validar o microfone, fale próximo dele e observe os logs de confiança. O modelo `hey_jarvis` é apenas um teste do pipeline, não é o modelo final da JOI.
 
-## 🤖 Artificial Intelligence
+## 5. Usar o modelo personalizado JOI
 
-JOI uses **Groq** to process natural-language interactions.
+Quando houver um modelo treinado/exportado em ONNX:
 
-The backend is responsible for:
-
-1. Receiving the user's input.
-2. Sending the request to the AI model.
-3. Processing the generated response.
-4. Determining whether the request is a normal conversation or an actionable command.
-5. Forwarding the appropriate result to the device or an external service.
-
-Example:
-
-```text
-"JOI, toque Blinding Lights"
-
-        │
-        ▼
-
-     Groq AI
-
-        │
-        ▼
-
-Intent: PLAY_MUSIC
-Artist: The Weeknd
-Song: Blinding Lights
-
-        │
-        ▼
-
-Spotify Web API
-
-        │
-        ▼
-
-Playback Command
+```powershell
+python server.py --model .\models\joi.onnx --threshold 0.60 --mqtt-host 127.0.0.1
 ```
 
----
+Ajuste o limiar com gravações reais. Um limiar baixo pode gerar falsos positivos; um limiar alto pode deixar de reconhecer a palavra.
 
-## 🎵 Spotify Integration
+## 6. Evento MQTT
 
-JOI can communicate with the **Spotify Web API** to interact with the user's music library and playlists.
+Tópico padrão:
 
-The backend handles the Spotify authentication flow using OAuth.
+`joi/1/wake/detected`
 
-### Example
-
-The user can say:
-
-```text
-"JOI, toque minha playlist favoritos"
-```
-
-The backend can:
-
-```text
-User command
-     │
-     ▼
-   Groq
-     │
-     ▼
-Extract intent
-     │
-     ▼
-Search Spotify
-     │
-     ▼
-Playlist ID
-     │
-     ▼
-Spotify API
-```
-
-This allows natural language to be used instead of requiring the user to provide Spotify IDs manually.
-
----
-
-## 🔊 Audio Pipeline
-
-JOI supports both speech recognition and speech synthesis.
-
-### Speech Recognition
-
-```text
-Microphone
-    │
-    ▼
-ESP32
-    │
-    │ Audio
-    ▼
-JOI Backend
-    │
-    ▼
-Speech-to-Text
-    │
-    ▼
-User Text
-```
-
-### Speech Synthesis
-
-```text
-AI Response
-    │
-    ▼
-Azure Speech
-    │
-    ▼
-PCM Audio Stream
-    │
-    ▼
-MQTT
-    │
-    ▼
-ESP32
-    │
-    ▼
-MAX98357A
-    │
-    ▼
-🔊 Speaker
-```
-
----
-
-## 🌐 REST API
-
-The backend exposes REST endpoints for communication with applications and services.
-
-Example endpoint:
-
-```http
-POST /api/v1/chat
-```
-
-The endpoint receives a user message and processes it through the JOI conversation pipeline.
-
-Example request:
+Payload:
 
 ```json
 {
-  "message": "What's the weather like today?"
+  "event": "wake_detected",
+  "deviceId": "joi-1",
+  "wakeWord": "joi",
+  "model": "nome_do_modelo",
+  "score": 0.82,
+  "timestamp": 1794080000000
 }
 ```
 
----
+O backend Spring Boot deve assinar esse tópico e iniciar o fluxo de atendimento. O servidor Python não chama diretamente a API de STT; ele apenas sinaliza a ativação.
 
-## ⚙️ Configuration
+## Observações técnicas
 
-Create an environment configuration containing the required credentials.
-
-Example:
-
-```env
-# AI
-GROQ_API_KEY=your_groq_api_key
-
-# Azure Speech
-AZURE_SPEECH_KEY=your_azure_speech_key
-AZURE_SPEECH_REGION=your_azure_region
-
-# Spotify
-SPOTIFY_CLIENT_ID=your_spotify_client_id
-SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-SPOTIFY_REDIRECT_URI=http://127.0.0.1:8080/api/spotify/callback
-
-# MQTT
-MQTT_BROKER_URL=tcp://localhost:1883
-MQTT_CLIENT_ID=joi-backend
-
-# Database
-DATABASE_URL=jdbc:postgresql://localhost:5432/joi
-DATABASE_USERNAME=postgres
-DATABASE_PASSWORD=your_password
-```
-
-> **Never commit API keys, passwords or OAuth credentials to the repository.**
-
----
-
-
-## 📂 Project Structure
-
-```text
-src/
-├── main/
-│   ├── java/
-│   │   └── com/
-│   │       └── marcelo271/
-│   │           └── joi_backend/
-│   │               │
-│   │               ├── controller/
-│   │               │
-│   │               ├── service/
-│   │               │
-│   │               ├── repository/
-│   │               │
-│   │               ├── model/
-│   │               │
-│   │               ├── config/
-│   │               │
-│   │               ├── mqtt/
-│   │               │
-│   │               ├── spotify/
-│   │               │
-│   │               ├── ai/
-│   │               │
-│   │               └── speech/
-│   │
-│   └── resources/
-│       └── application.yml
-│
-└── test/
-```
-
-The exact package organization may evolve as the project grows.
-
----
-
-## 🔄 System Communication
-
-The complete JOI ecosystem is composed of three main layers:
-
-```text
-┌─────────────────────────────────────────────┐
-│                 JOI DEVICE                  │
-│                                             │
-│  ESP32 • Microphone • Display • Speaker    │
-└──────────────────────┬──────────────────────┘
-                       │
-                       │ MQTT
-                       ▼
-┌─────────────────────────────────────────────┐
-│                JOI BACKEND                  │
-│                                             │
-│  Java • Spring Boot • AI • MQTT • REST     │
-└───────────────┬──────────────┬──────────────┘
-                │              │
-                ▼              ▼
-          ┌──────────┐   ┌──────────────┐
-          │ AI APIs  │   │ External APIs│
-          │          │   │              │
-          │ Groq     │   │ Spotify      │
-          │ Azure    │   │ Future APIs  │
-          └──────────┘   └──────────────┘
-```
-
----
-
-## 🗺️ Roadmap
-
-### Core
-
-* [x] Spring Boot backend
-* [x] MQTT communication
-* [x] AI integration
-* [x] Text-to-Speech
-* [x] Speech-to-Text
-* [x] Conversation management
-* [x] Audio streaming
-
-### Spotify
-
-* [x] Spotify OAuth
-* [x] Spotify API integration
-* [ ] Natural language song search
-* [ ] Playlist resolution
-* [ ] Artist resolution
-* [ ] Playback control
-* [ ] User-specific Spotify accounts
-
-### Future
-
-* [ ] User authentication
-* [ ] Multi-device support
-* [ ] Persistent conversation history
-* [ ] More external services
-* [ ] Improved intent detection
-* [ ] Edge AI integration
-* [ ] Voice activity detection
-* [ ] Real-time conversation
-* [ ] Home automation integration
-
----
-
-## 🎯 Project Goals
-
-The long-term goal of JOI is to build a complete **embedded intelligent assistant ecosystem**, combining:
-
-* Artificial Intelligence
-* Embedded Systems
-* Edge Computing
-* Voice Interfaces
-* Distributed Systems
-* IoT
-* Cloud Services
-
-The backend is designed to serve as the central intelligence layer while keeping the embedded device lightweight and focused on interaction with the user.
-
----
-
-## 👨‍💻 Author
-
-**Marcelo Henrique de Sousa**
-
-Computer Engineering student at **Universidade Federal do Ceará — UFC**.
-
-Interested in:
-
-* Backend Development
-* Artificial Intelligence
-* Embedded Systems
-* Edge Computing
-* Distributed Systems
-
----
-
-<p align="center">
-  Built with ☕, Java and a lot of curiosity.
-</p>
+- UDP foi escolhido para reduzir latência e overhead. Pacotes perdidos não são retransmitidos.
+- O cabeçalho de cada datagrama contém um contador de sequência de 32 bits em big-endian; o PCM é little-endian.
+- O ESP32 envia 320 amostras por pacote (20 ms); Python agrega 4 pacotes para formar 1280 amostras (80 ms).
+- O nível do INMP441 pode exigir ajuste do deslocamento `rawSamples[i] >> 14` em `main.cpp`.
+- Esta versão é um protótipo de streaming contínuo. Ainda não implementa criptografia, autenticação UDP ou reconexão MQTT com política avançada.

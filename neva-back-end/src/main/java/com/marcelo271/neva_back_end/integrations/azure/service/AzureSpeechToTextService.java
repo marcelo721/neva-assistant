@@ -1,97 +1,98 @@
 package com.marcelo271.neva_back_end.integrations.azure.service;
+
 import com.marcelo271.neva_back_end.integrations.azure.config.AzureSpeechConfig;
 import com.marcelo271.neva_back_end.integrations.azure.interfaces.SpeechToTextService;
 import com.microsoft.cognitiveservices.speech.*;
 import com.microsoft.cognitiveservices.speech.audio.AudioConfig;
+import com.microsoft.cognitiveservices.speech.audio.AudioInputStream;
+import com.microsoft.cognitiveservices.speech.audio.AudioStreamFormat;
+import com.microsoft.cognitiveservices.speech.audio.PushAudioInputStream;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class AzureSpeechToTextService implements SpeechToTextService {
 
-    private final AzureSpeechConfig azureSpeechConfig;
+    private static final Logger log = LoggerFactory.getLogger(AzureSpeechToTextService.class);
 
-    public AzureSpeechToTextService(AzureSpeechConfig azureSpeechConfig) {
-        this.azureSpeechConfig = azureSpeechConfig;
+    private static final int WAV_HEADER_SIZE = 44;
+    private static final AudioStreamFormat PCM_16K_MONO =
+            AudioStreamFormat.getWaveFormatPCM(16000, (short) 16, (short) 1);
+
+    private final SpeechConfig speechConfig;   // criado uma vez e reutilizado
+
+    public AzureSpeechToTextService(AzureSpeechConfig config) {
+        this.speechConfig = SpeechConfig.fromSubscription(config.getKey(), config.getRegion());
+        speechConfig.setSpeechRecognitionLanguage("pt-BR");
+
+        // Usa o nome da propriedade em String para não quebrar a compilação
+        // se a sua versão do SDK não tiver o PropertyId correspondente.
+        // Fecha o trecho de fala mais rápido depois do silêncio final:
+        speechConfig.setProperty("Speech_SegmentationSilenceTimeoutMs", "500");
+        // Se não houver fala no começo, desiste mais cedo:
+        speechConfig.setProperty("SpeechServiceConnection_InitialSilenceTimeoutMs", "4000");
+    }
+
+    /** Aquece JVM, bibliotecas nativas e TLS antes da primeira requisição real. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmUp() {
+        try {
+            transcribePcm(new byte[16000 * 2]);   // 1 s de silêncio
+        } catch (Exception ignored) {
+            // esperado (NoMatch); o objetivo é só aquecer
+        }
+        log.info("Azure STT aquecido.");
     }
 
     @Override
-    public String transcribe(byte[] audio) {
+    public String transcribe(byte[] wav) {
+        // O push stream espera PCM cru: remove o cabeçalho WAV de 44 bytes.
+        byte[] pcm = (wav.length > WAV_HEADER_SIZE)
+                ? Arrays.copyOfRange(wav, WAV_HEADER_SIZE, wav.length)
+                : wav;
+        return transcribePcm(pcm);
+    }
 
-        SpeechConfig speechConfig = SpeechConfig.fromSubscription(
-                azureSpeechConfig.getKey(),
-                azureSpeechConfig.getRegion()
-        );
+    private String transcribePcm(byte[] pcm) {
+        long t0 = System.nanoTime();
 
-        speechConfig.setSpeechRecognitionLanguage("pt-BR");
-        System.out.println(azureSpeechConfig.getRegion());
+        try (PushAudioInputStream push = AudioInputStream.createPushStream(PCM_16K_MONO);
+             AudioConfig audioConfig = AudioConfig.fromStreamInput(push);
+             SpeechRecognizer recognizer = new SpeechRecognizer(speechConfig, audioConfig)) {
 
-        Path tempFile = null;
+            push.write(pcm);
+            push.close();   // sinaliza fim do áudio
 
-        try {
-            tempFile = Files.createTempFile("neva-", ".wav");
+            SpeechRecognitionResult result =
+                    recognizer.recognizeOnceAsync().get(15, TimeUnit.SECONDS);
 
-            Files.write(tempFile, audio);
+            log.info("Azure STT: {} ms ({})",
+                    (System.nanoTime() - t0) / 1_000_000, result.getReason());
 
-            try (
-                    AudioConfig audioConfig =
-                            AudioConfig.fromWavFileInput(tempFile.toString());
-
-                    SpeechRecognizer speechRecognizer =
-                            new SpeechRecognizer(speechConfig, audioConfig)
-            ) {
-
-                SpeechRecognitionResult result =
-                        speechRecognizer.recognizeOnceAsync().get();
-
-                if (result.getReason() == ResultReason.RecognizedSpeech) {
-                    return result.getText();
-                }
-
-                if (result.getReason() == ResultReason.NoMatch) {
-                    throw new RuntimeException(
-                            "Azure não conseguiu reconhecer a fala."
-                    );
-                }
-
-                if (result.getReason() == ResultReason.Canceled) {
-
-                    CancellationDetails cancellation =
-                            CancellationDetails.fromResult(result);
-
-                    throw new RuntimeException(
-                            "Erro no Azure STT: " +
-                                    cancellation.getErrorDetails()
-                    );
-                }
-
-                throw new RuntimeException(
-                        "Resultado inesperado do Azure STT."
-                );
-            }
+            return switch (result.getReason()) {
+                case RecognizedSpeech -> result.getText();
+                case NoMatch -> "";   // sem fala não é erro
+                case Canceled -> throw new IllegalStateException(
+                        "Azure STT cancelado: "
+                                + CancellationDetails.fromResult(result).getErrorDetails());
+                default -> throw new IllegalStateException(
+                        "Resultado inesperado do Azure STT: " + result.getReason());
+            };
 
         } catch (Exception e) {
-
-            throw new RuntimeException(
-                    "Erro ao realizar transcrição com Azure Speech: "
-                            + e.getMessage(),
-                    e
-            );
-
-        } finally {
-
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
-                }
-            }
-
-            speechConfig.close();
+            throw new RuntimeException("Erro ao transcrever com Azure Speech: " + e.getMessage(), e);
         }
     }
 
+    @PreDestroy
+    public void shutdown() {
+        speechConfig.close();
+    }
 }
