@@ -25,6 +25,7 @@ public class ChatService {
     private final SpotifyCommandService spotifyCommandService;
     private final SpotifyCommandParserService spotifyCommandParserService;
     private final SentenceSplitter sentenceSplitter;
+    private final DesktopCommandService desktopCommandService;
 
     public ChatService(IntentService intentService,
                        UserChatService userChatService,
@@ -33,7 +34,8 @@ public class ChatService {
                        SpeechToTextService speechToTextService,
                        SpotifyCommandService spotifyCommandService,
                        SpotifyCommandParserService spotifyCommandParserService,
-                       SentenceSplitter sentenceSplitter) {
+                       SentenceSplitter sentenceSplitter,
+                       DesktopCommandService desktopCommandService) {
         this.intentService = intentService;
         this.userChatService = userChatService;
         this.deviceCommandService = deviceCommandService;
@@ -42,6 +44,7 @@ public class ChatService {
         this.spotifyCommandService = spotifyCommandService;
         this.spotifyCommandParserService = spotifyCommandParserService;
         this.sentenceSplitter = sentenceSplitter;
+        this.desktopCommandService = desktopCommandService;
     }
 
     public Object process(ChatRequest request) {
@@ -82,6 +85,19 @@ public class ChatService {
 
                 log.info("[T] chat + TTS concluídos: {} ms", ms(t0));
                 return new ChatResponse(fullText.toString().trim());
+            }
+            case DESKTOP: {
+                String result = desktopCommandService.executeCommand(
+                        request.JOIId(),
+                        request.message()
+                );
+
+                textToSpeechService.synthesizeAndStream(
+                        request.JOIId(),
+                        result
+                );
+
+                return new ChatResponse(result);
             }
 
             default:

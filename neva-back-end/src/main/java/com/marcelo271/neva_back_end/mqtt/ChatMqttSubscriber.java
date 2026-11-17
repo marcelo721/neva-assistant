@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+import static java.util.concurrent.CompletableFuture.runAsync;
+
 @Service
 public class ChatMqttSubscriber {
 
@@ -46,7 +48,15 @@ public class ChatMqttSubscriber {
                                 ChatRequest.class
                         );
 
-                chatService.process(request);
+                runAsync(() -> {
+                    try {
+                        chatService.process(request);
+                    } catch (Exception e) {
+                        System.err.println(
+                                "Erro ao processar conversa: " + e.getMessage()
+                        );
+                    }
+                });
 
             } catch (Exception e) {
 

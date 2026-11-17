@@ -24,34 +24,6 @@
 #include "data/frame_018.h"
 #define DEBUG_LOG 1
 
-/*
- * FLUXO (o STT roda no servidor Python)
- *   1) Em espera: o mic transmite áudio por UDP (flags=0) -> servidor procura a wake word.
- *   2) Servidor detecta -> MQTT joi/1/wake/detected -> ESP32 toca BIP "pode falar".
- *   3) Após o bip, o ESP32 transmite a fala por UDP (flags=UTTERANCE).
- *   4) O servidor detecta o fim da fala, avisa por MQTT (joi/1/listen/end) e o ESP32
- *      toca o bip de "recebi" (ou o de erro). O servidor faz STT e fala com o backend.
- *   5) A resposta TTS chega por MQTT e toca no alto-falante (mic pausado, sem eco).
- *   Botão (GPIO 32): gatilho manual, equivale à wake word.
- *
- * ÁUDIO: DC-block + passa-alta + AGC (ganho automático). Sem noise gate: o áudio vai
- * contínuo, o que é melhor para o openWakeWord e para o Whisper. O fim de fala é
- * decidido no servidor.
- *
- * Pacote UDP: [seq uint32 BE][flags uint8][320 amostras PCM16 = 640 bytes]
- * Pacote só com o cabeçalho (5 bytes) = controle (flags=MANUAL: botão pressionado).
- *
- * ESTADO NA TELA/LED: ocioso (só animação) | ouvindo | processando | falando | erro.
- * OTA: ArduinoOTA (host "neva-joi"). Requer partição com 2 slots de app (ver OTA_*).
- *
- * OTIMIZAÇÕES DE LATÊNCIA (esta versão):
- *   - pré-buffer do TTS menor (4 KB ~ 125 ms)
- *   - TCP_NODELAY no MQTT
- *   - bips mais curtos e aquecimento do mic de 40 ms
- *   - bip "recebi" sem esperar o DMA esvaziar
- *   - buffer MQTT de 4 KB (menos pacotes por segundo de TTS)
- */
-
 constexpr int      SAMPLE_RATE  = 16000;
 
 // Frame de áudio (20 ms)
@@ -88,7 +60,7 @@ constexpr int I2S_DIN_MIC  = 21;
 constexpr int   I2S_BCLK_SPEAKER = 26;
 constexpr int   I2S_LRC_SPEAKER  = 25;
 constexpr int   I2S_DIN_SPEAKER  = 22;
-constexpr float TTS_PLAYBACK_GAIN = 1.5f;
+constexpr float TTS_PLAYBACK_GAIN = 0.5f;
 
 // BOTÃO (GPIO 32 -> botão -> GND, pull-up interno)
 constexpr int BUTTON_PIN = 32;
@@ -97,7 +69,7 @@ constexpr int BUTTON_PIN = 32;
 constexpr int STATUS_LED_PIN = -1;
 
 // SERVIDOR PYTHON (UDP)
-const char*        SERVER_IP          = "10.0.0.102";
+const char*        SERVER_IP          = "172.20.10.4";
 constexpr uint16_t SERVER_UDP_PORT    = 7000;
 constexpr uint16_t LOCAL_UDP_PORT     = 7001;
 constexpr size_t   UDP_HEADER_BYTES   = 5;
@@ -108,10 +80,10 @@ constexpr uint8_t  FLAG_UTTERANCE = 0x01;
 constexpr uint8_t  FLAG_MANUAL    = 0x02;
 
 // REDE
-const char* WIFI_SSID     = "CYBER INFO_PASTORA";
-const char* WIFI_PASSWORD = "12345678";
+const char* WIFI_SSID     = "iPhone";
+const char* WIFI_PASSWORD = "40028922";
 
-const char* MQTT_SERVER = "10.0.0.102";
+const char* MQTT_SERVER = "172.20.10.4";
 const int   MQTT_PORT   = 1883;
 
 const char* TOPIC_START      = "joi/1/audio/tts/start";
