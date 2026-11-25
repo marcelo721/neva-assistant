@@ -3,6 +3,7 @@ package com.marcelo271.neva_back_end.chat.service;
 import com.marcelo271.neva_back_end.ai.config.SentenceSplitter;
 import com.marcelo271.neva_back_end.chat.dto.ChatRequest;
 import com.marcelo271.neva_back_end.chat.dto.ChatResponse;
+import com.marcelo271.neva_back_end.chat.dto.DeviceCommandResponse;
 import com.marcelo271.neva_back_end.chat.enums.Intent;
 import com.marcelo271.neva_back_end.integrations.azure.interfaces.SpeechToTextService;
 import com.marcelo271.neva_back_end.integrations.azure.interfaces.TextToSpeechService;
@@ -54,8 +55,22 @@ public class ChatService {
         log.info("[T] classify: {} ms -> {}", ms(t0), intent);
 
         switch (intent) {
-            case COMMAND:
-                return deviceCommandService.executeCommand(request.JOIId(), request.message());
+            case COMMAND: {
+                DeviceCommandResponse response = deviceCommandService.executeCommand(
+                                request.JOIId(),
+                                request.message()
+                        );
+
+                String result = response.success()
+                        ? "Comando enviado com sucesso."
+                        : "Não consegui identificar um comando válido para seus dispositivos.";
+
+                textToSpeechService.synthesizeAndStream(
+                        request.JOIId(),
+                        result
+                );
+                return response;
+            }
 
             case SPOTIFY: {
                 SpotifyCommand command = spotifyCommandParserService.parse(request.message());
